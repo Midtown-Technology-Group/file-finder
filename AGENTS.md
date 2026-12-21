@@ -10,14 +10,9 @@ Python >=3.10 and development dependencies are declared in `pyproject.toml`. Pyt
 
 Windows packaging lives in `packaging/windows/`. Preserve release-tag, installer checksum/ProductCode and mtg-winget dispatch contracts. MSI installation requires administrator rights. The Sonar job can skip when its token is missing, so do not claim test coverage from that status. Keep offline tests, authorized live pressure tests, package builds and publication evidence separate.
 
-## Secret gate before publication
+## Secret protection
 
-Before publishing the current PR branch, commit the complete candidate and run
-`python3 scripts/secret_gate.py` (native Windows: `python`). Require exit 0;
-missing tooling/authentication, scan errors and skipped scans block publication.
-Then run the existing repository gates. Repeat after changing outgoing commits.
-Push exactly the scanned HEAD. This PR scan covers the current branch against its
-fetched intended base; other refs, multi-ref pushes and rewritten history require
-`--pre-push` with Git's complete ref-update stream. Stop if any pushed ref is
-uncovered. See [secret scanning](SECRET-SCANNING.md) for base selection, new branches,
-pre-push input and prerequisites. Preserve GitGuardian App, CI and Gitleaks checks.
+The local ggshield secret gate (`scripts/secret_gate.py`) was retired on
+2026-12-02 by owner decision (see MTG-Thomas/bifrost-infra#2567); publication
+no longer runs it. Secret protection relies on the remaining server-side checks,
+branch protection and review. Never commit credentials.
