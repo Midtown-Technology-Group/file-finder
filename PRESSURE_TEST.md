@@ -57,9 +57,17 @@ Review the results by hand. Age alone never authorizes deletion. For any
 separate cleanup test, explicitly select a disposable file and confirm the
 account, drive, item ID, path and requested action first.
 
-To check this example offline, run `python -m pytest -q tests/test_pressure_test.py`
-in the development environment with `pwsh` 7.5+ on the path. The test uses
-synthetic renderer output and a fixed clock.
+To verify this preview offline, run the following in the development environment
+with PowerShell 7.5+ on `PATH`. The test uses synthetic renderer output and a
+fixed clock.
+
+```text
+python -m pytest -q --require-pwsh tests/test_pressure_test.py
+```
+
+The default suite skips only this test if `pwsh` is missing or too old.
+`--require-pwsh` makes either condition a failure. A broken version probe or
+preview fails in both modes.
 
 ## Feedback to Capture
 

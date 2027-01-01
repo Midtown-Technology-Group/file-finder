@@ -1,14 +1,49 @@
 """Run the documented read-only preview offline with PowerShell 7.5+."""
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
+
+import pytest
 
 from file_finder_cli.models import DriveItemCard
 from file_finder_cli.output import OutputRenderer
 
 
-def test_recent_preview_selects_only_files_older_than_90_days(capsys, tmp_path):
+def _preview_pwsh(required: bool) -> Path:
+    path = shutil.which("pwsh")
+    if path is None:
+        reason = "pwsh not found on PATH"
+    else:
+        pwsh = Path(path).resolve()
+        probe = subprocess.run(
+            [
+                pwsh,
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "$PSVersionTable.PSVersion.Major, $PSVersionTable.PSVersion.Minor",
+            ],
+            text=True,
+            stdout=subprocess.PIPE,
+            timeout=15,
+            check=True,
+        )
+        major, minor = map(int, probe.stdout.split())
+        if (major, minor) >= (7, 5):
+            return pwsh
+        reason = f"found PowerShell {major}.{minor}"
+
+    message = f"The offline preview requires PowerShell 7.5+ ({reason})"
+    if required:
+        pytest.fail(message)
+    pytest.skip(message)
+
+
+def test_recent_preview_selects_only_files_older_than_90_days(
+    capsys, tmp_path, pytestconfig
+):
     # At noon UTC on July 1 the strict cutoff is April 2 at noon UTC.
     timestamps = {
         "old": "2025-07-01T12:00:00Z",
@@ -51,8 +86,9 @@ def test_recent_preview_selects_only_files_older_than_90_days(capsys, tmp_path):
         + preview.rstrip()
         + " | ForEach-Object { $_.id }"
     )
+    pwsh = _preview_pwsh(pytestconfig.getoption("--require-pwsh"))
     result = subprocess.run(
-        ["pwsh", "-NoProfile", "-NonInteractive", "-Command", script],
+        [pwsh, "-NoProfile", "-NonInteractive", "-Command", script],
         input=json.dumps(items),
         text=True,
         stdout=subprocess.PIPE,
