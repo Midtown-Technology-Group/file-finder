@@ -29,11 +29,45 @@ $env:FILE_FINDER_ALLOW_BROKER='true'
 ## 3. Lightweight folder organization (weekly)
 .\invoke.ps1 mkdir "Archive/2026-Q2"
 .\invoke.ps1 move 0123456789 --to 9876543210
-
-## 4. Safe disposable-item cleanup (monthly)
-.\invoke.ps1 --output json recent --limit 50 | ConvertFrom-Json | Where-Object { $_.lastModified -lt (Get-Date).AddDays(-90) }
-.\invoke.ps1 delete 0123456789  # use with care!
 ```
+
+## 4. Review files last modified more than 90 days ago (monthly)
+
+Run this read-only preview separately in PowerShell 7.5 or later. It checks up
+to 50 recently accessed items. Only files with a valid modification time
+strictly before the UTC cutoff qualify. The timestamp must include `Z` or a
+numeric offset. Missing or invalid dates are skipped.
+
+```powershell
+$cutoff = [DateTimeOffset]::UtcNow.AddDays(-90)
+$timestampPattern = '^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):\d{2}:\d{2}(\.\d{1,7})?(Z|[+-]\d{2}:\d{2})\z'
+.\invoke.ps1 --output json recent --limit 50 |
+    ConvertFrom-Json -DateKind String |
+    Where-Object {
+        $modified = [DateTimeOffset]::MinValue
+        $_.is_folder -eq $false -and $_.last_modified_at -match $timestampPattern -and
+            [DateTimeOffset]::TryParse(
+                $_.last_modified_at, [CultureInfo]::InvariantCulture,
+                [Globalization.DateTimeStyles]::None, [ref]$modified
+            ) -and $modified -lt $cutoff
+    }
+```
+
+Review the results by hand. Age alone never authorizes deletion. For any
+separate cleanup test, explicitly select a disposable file and confirm the
+account, drive, item ID, path and requested action first.
+
+To verify this preview offline, run the following in the development environment
+with PowerShell 7.5+ on `PATH`. The test uses synthetic renderer output and a
+fixed clock.
+
+```text
+python -m pytest -q --require-pwsh tests/test_pressure_test.py
+```
+
+The default suite skips only this test if `pwsh` is missing or too old.
+`--require-pwsh` makes either condition a failure. A broken version probe or
+preview fails in both modes.
 
 ## Feedback to Capture
 
